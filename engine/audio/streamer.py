@@ -1,7 +1,7 @@
 import asyncio
 import threading
 import time
-from typing import AsyncGenerator, Optional, Tuple, cast
+from typing import AsyncGenerator, Optional, Tuple
 
 import numpy as np
 import sounddevice as sd
@@ -21,7 +21,7 @@ def downmix_stereo_to_mono(chunk: np.ndarray) -> np.ndarray:
     """Downmixes stereo (N, 2) to mono (N,) by averaging channels in float64."""
     if chunk.ndim == 2 and chunk.shape[1] > 1:
         # Average across channels using float64 to prevent precision loss/quantization noise
-        return cast(np.ndarray, np.mean(chunk, axis=1, dtype=np.float64).astype(chunk.dtype))
+        return np.mean(chunk, axis=1, dtype=np.float64).astype(chunk.dtype)
     return chunk
 
 

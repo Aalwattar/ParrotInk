@@ -1,9 +1,9 @@
 [project]
 name = "parrotink"
-version = "0.2.49"
+version = "0.2.50"
 description = "Real-time voice-to-text application for Windows"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 authors = [
     { name = "Aalwattar", email = "4478356+Aalwattar@users.noreply.github.com" }
 ]
@@ -21,7 +21,7 @@ keywords = [
 ]
 dependencies = [
     "sounddevice==0.5.6",
-    "numpy==2.4.6",
+    "numpy==2.5.5",
     "websockets==17.4",
     "httpx==0.29.0",
     "pydantic==2.14.4",
@@ -63,7 +63,7 @@ dev = [
 ]
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 line-length = 100
 
 [tool.ruff.lint]
@@ -71,7 +71,7 @@ select = ["E", "F", "I", "N", "W", "B"]
 ignore = []
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"
 warn_return_any = true
 warn_unused_configs = true
 warn_redundant_casts = true

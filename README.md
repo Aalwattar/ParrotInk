@@ -248,10 +248,10 @@ ParrotInk stays out of your way in the **System Tray**. The icon color tells you
 
 ## Building from Source
 
-ParrotInk is built with Python 3.11+ and uses modern, high-performance libraries like `skia-python` for rendering and `sounddevice` for low-latency audio capture.
+ParrotInk is built with Python 3.12+ and uses modern, high-performance libraries like `skia-python` for rendering and `sounddevice` for low-latency audio capture.
 
 1.  **Prerequisites**:
-    - Python 3.11+
+    - Python 3.12+
     - [uv](https://github.com/astral-sh/uv) (for dependency management)
 2.  **Clone & Setup**:
     ```powershell

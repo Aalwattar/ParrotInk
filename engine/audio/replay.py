@@ -69,10 +69,10 @@ class WavReplayer:
 
                 # Reshape to (frames, channels)
                 if n_channels > 1:
-                    chunk = chunk.reshape(-1, n_channels)
+                    channel_frames = chunk.reshape(-1, n_channels)
                     # Downmix to mono (average across channels)
                     # We use float32 for averaging to avoid overflow before clipping back
-                    chunk = chunk.astype(np.float32).mean(axis=1).astype(np.int16)
+                    chunk = channel_frames.astype(np.float32).mean(axis=1).astype(np.int16)
 
                 # Ensure it's 1D float32 for the existing pipeline
                 # (engine expects float32 from streamer)
