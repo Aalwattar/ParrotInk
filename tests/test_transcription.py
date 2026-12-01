@@ -165,8 +165,8 @@ async def test_assemblyai_diarization_integration(base_config):
     on_final.assert_called_with("[S1] hello")
 
 
-def test_assemblyai_universal_35_config_resolution():
-    """Verify that universal-3-5-pro resolves its new parameters,
+def test_assemblyai_stt_37_config_resolution():
+    """Verify that STT 3.7 resolves its parameters,
     maps latency_profile, and auto-maps voice_focus.
     """
     from engine.config_resolver import resolve_effective_config
@@ -177,11 +177,11 @@ def test_assemblyai_universal_35_config_resolution():
     config.transcription.provider = "assemblyai"
     config.transcription.mic_profile = "headset"
     config.transcription.latency_profile = "balanced"
-    config.providers.assemblyai.core.speech_model = "universal-3-5-pro"
+    config.providers.assemblyai.core.speech_model = "assemblyai-stt-3-7-realtime-agent"
     config.providers.assemblyai.core.agent_context = "test greeting"
 
     eff = resolve_effective_config(config)
-    assert eff.assemblyai.speech_model == "universal-3-5-pro"
+    assert eff.assemblyai.speech_model == "assemblyai-stt-3-7-realtime-agent"
     assert eff.assemblyai.mode == "balanced"
     assert eff.assemblyai.agent_context == "test greeting"
     assert eff.assemblyai.voice_focus == "near-field"
@@ -216,13 +216,14 @@ def test_assemblyai_universal_35_config_resolution():
     assert eff.assemblyai.mode == "max_accuracy"
     assert "mode=max_accuracy" in eff.assemblyai.url
 
-    # Case E: Legacy models do not append the new parameters
-    config.providers.assemblyai.advanced.override = False
-    config.providers.assemblyai.core.speech_model = "universal-streaming-english"
+    # Case E: Realtime keeps latency and context settings without Voice Focus.
+    config.providers.assemblyai.core.speech_model = "assemblyai-stt-3-7-realtime"
     eff = resolve_effective_config(config)
-    assert "mode=" not in eff.assemblyai.url
-    assert "agent_context=" not in eff.assemblyai.url
+    assert "mode=max_accuracy" in eff.assemblyai.url
+    assert "agent_context=test+greeting" in eff.assemblyai.url
     assert "voice_focus=" not in eff.assemblyai.url
+    assert "min_turn_silence=400" in eff.assemblyai.url
+    assert "vad_threshold=0.4" in eff.assemblyai.url
 
 
 @pytest.mark.asyncio
@@ -288,7 +289,7 @@ def test_ui_menu_get_active_model_name():
     # Case B: AssemblyAI provider
     app.current_provider = "assemblyai"
     app.config.providers.assemblyai.core.speech_model = "universal-3-5-pro"
-    assert get_active_model_name(app) == "universal-3-5-pro"
+    assert get_active_model_name(app) == "assemblyai-stt-3-7-realtime-agent"
 
     # Case C: Unknown provider
     app.current_provider = "other"

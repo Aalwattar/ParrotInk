@@ -52,8 +52,8 @@ def test_catalog_menu_callbacks_bind_each_model(mocker, config):
 @pytest.mark.parametrize(
     "provider,model,mic_enabled,speed_enabled",
     [
-        ("assemblyai", "universal-3-6-pro", True, True),
-        ("assemblyai", "universal-streaming-english", False, True),
+        ("assemblyai", "assemblyai-stt-3-7-realtime-agent", True, True),
+        ("assemblyai", "assemblyai-stt-3-7-realtime", False, True),
         ("cloudflare", "@cf/deepgram/nova-3", False, False),
         ("cloudflare", "openai/gpt-live-transcribe", False, False),
     ],
@@ -78,7 +78,7 @@ def test_menu_controls_follow_model_capabilities(
     controls = {item.text: item for item in transcription.submenu}
     assert controls["Microphone Profile"].enabled is mic_enabled
     assert controls["Transcription Speed"].enabled is speed_enabled
-    if provider == "assemblyai" and model == "universal-3-6-pro":
+    if provider == "assemblyai":
         assert controls["Punctuation (automatic)"].checked
         assert not controls["Punctuation (automatic)"].enabled
 
@@ -185,9 +185,11 @@ def test_model_menu_hides_legacy_models(mocker, config, provider):
     labels = [item.text for item in _model_menu(app)]
     assert len(labels) == 2
     assert not any("legacy" in label.lower() for label in labels)
+    if provider == "assemblyai":
+        assert labels == ["STT 3.7 Realtime Agent", "STT 3.7 Realtime"]
 
 
-def test_legacy_models_remain_valid_in_config():
+def test_legacy_model_ids_resolve_for_existing_config():
     from engine.config import Config
     from engine.config_resolver import resolve_effective_config
 
@@ -196,7 +198,7 @@ def test_legacy_models_remain_valid_in_config():
     config.providers.assemblyai.core.speech_model = "u3-rt-pro"
     effective = resolve_effective_config(config)
     assert effective.openai.transcription_model == "gpt-4o-transcribe"
-    assert effective.assemblyai.speech_model == "u3-rt-pro"
+    assert effective.assemblyai.speech_model == "assemblyai-stt-3-7-realtime-agent"
 
 
 def test_cloudflare_menu_offers_supported_transcription_models(mocker, config):

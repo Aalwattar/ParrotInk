@@ -21,35 +21,33 @@ PROVIDER_LABELS = {
     "cloudflare": "Cloudflare AI Gateway",
 }
 
+ASSEMBLYAI_REALTIME = "assemblyai-stt-3-7-realtime"
+ASSEMBLYAI_REALTIME_AGENT = "assemblyai-stt-3-7-realtime-agent"
+ASSEMBLYAI_MODEL_ALIASES = {
+    "universal-3-6-pro": ASSEMBLYAI_REALTIME_AGENT,
+    "universal-3-5-pro": ASSEMBLYAI_REALTIME_AGENT,
+    "u3-rt-pro": ASSEMBLYAI_REALTIME_AGENT,
+    "universal-streaming-english": ASSEMBLYAI_REALTIME,
+    "universal-streaming-multilingual": ASSEMBLYAI_REALTIME,
+    "whisper-rt": ASSEMBLYAI_REALTIME,
+}
+
 MODELS = (
     ModelSpec("gpt-live-transcribe", "GPT Live Transcribe", "openai", "openai"),
     ModelSpec("gpt-transcribe", "GPT Transcribe", "openai", "openai"),
     ModelSpec("gpt-4o-mini-transcribe", "GPT-4o Mini (legacy)", "openai", "openai", False),
     ModelSpec("gpt-4o-transcribe", "GPT-4o Transcribe (legacy)", "openai", "openai", False),
     ModelSpec(
-        "assemblyai-stt-3-7-realtime-agent",
+        ASSEMBLYAI_REALTIME_AGENT,
         "STT 3.7 Realtime Agent",
         "assemblyai",
         "assemblyai",
         True,
         True,
     ),
-    ModelSpec("universal-3-6-pro", "Universal 3.6 Pro", "assemblyai", "assemblyai", True, True),
     ModelSpec(
-        "universal-3-5-pro", "Universal 3.5 Pro (legacy)", "assemblyai", "assemblyai", True, True
+        ASSEMBLYAI_REALTIME, "STT 3.7 Realtime", "assemblyai", "assemblyai", diarization=True
     ),
-    ModelSpec("u3-rt-pro", "Universal 3 Pro (legacy)", "assemblyai", "assemblyai", True, True),
-    ModelSpec(
-        "universal-streaming-english", "Universal English", "assemblyai", "assemblyai", False
-    ),
-    ModelSpec(
-        "universal-streaming-multilingual",
-        "Universal Multilingual",
-        "assemblyai",
-        "assemblyai",
-        False,
-    ),
-    ModelSpec("whisper-rt", "Whisper Streaming (legacy)", "assemblyai", "assemblyai", False),
     ModelSpec(
         "@cf/deepgram/nova-3",
         "Nova-3 (Cloudflare hosted)",
@@ -82,6 +80,8 @@ def models_for_provider(provider: str) -> tuple[ModelSpec, ...]:
 
 
 def get_model(provider: str, model_id: str) -> ModelSpec:
+    if provider == "assemblyai":
+        model_id = ASSEMBLYAI_MODEL_ALIASES.get(model_id, model_id)
     if provider == "openai" and model_id in {
         "gpt-4o-mini-transcribe-2025-03-20",
         "gpt-4o-mini-transcribe-2025-12-15",
@@ -98,10 +98,13 @@ def get_selected_model(config: Any, provider: str) -> str:
         return "Unknown"
     core = getattr(config.providers, provider).core
     field = {"openai": "transcription_model", "assemblyai": "speech_model", "cloudflare": "model"}
-    return str(getattr(core, field[provider]))
+    model_id = str(getattr(core, field[provider]))
+    if provider == "assemblyai":
+        return get_model(provider, model_id).id
+    return model_id
 
 
 def model_config_update(provider: str, model: str) -> dict:
-    get_model(provider, model)
+    model = get_model(provider, model).id
     field = {"openai": "transcription_model", "assemblyai": "speech_model", "cloudflare": "model"}
     return {"providers": {provider: {"core": {field[provider]: model}}}}

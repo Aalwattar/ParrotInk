@@ -18,6 +18,7 @@ from pydantic import (
 from .logging import get_logger
 from .platform_win.paths import get_config_path
 from .security import SecurityManager
+from .transcription.catalog import ASSEMBLYAI_REALTIME_AGENT, get_model
 
 logger = get_logger("Config")
 
@@ -25,7 +26,7 @@ logger = get_logger("Config")
 
 CORE_MODEL_INVARIANTS = {
     "openai": "gpt-live-transcribe",
-    "assemblyai": "assemblyai-stt-3-7-realtime-agent",
+    "assemblyai": ASSEMBLYAI_REALTIME_AGENT,
 }
 
 LATENCY_PROFILES = {
@@ -152,8 +153,6 @@ class OpenAICoreConfig(BaseModel):
     @field_validator("transcription_model")
     @classmethod
     def validate_model(cls, v: str) -> str:
-        from .transcription.catalog import get_model
-
         get_model("openai", v)
         return v
 
@@ -206,13 +205,18 @@ class AssemblyAICoreConfig(BaseModel):
     # ISO code (e.g., 'en', 'es'). If empty, enables auto-detection on V3 models.
     language_code: str = ""
     vad_threshold: float = 0.4
-    speech_model: str = "assemblyai-stt-3-7-realtime-agent"
+    speech_model: str = ASSEMBLYAI_REALTIME_AGENT
     prompt: str = ""
     inactivity_timeout_seconds: int = 0
     mode: Literal["balanced", "min_latency", "max_accuracy"] = "balanced"
     agent_context: str = ""
     voice_focus: Optional[Literal["near-field", "far-field"]] = None
     language_codes: List[str] = Field(default_factory=list)
+
+    @field_validator("speech_model")
+    @classmethod
+    def validate_speech_model(cls, value: str) -> str:
+        return get_model("assemblyai", value).id
 
     @field_validator("voice_focus", mode="before")
     @classmethod
@@ -230,10 +234,6 @@ class AssemblyAICoreConfig(BaseModel):
     @field_validator("language_code")
     @classmethod
     def validate_language(cls, v: str) -> str:
-        # AssemblyAI U3/V3 models support en, es, fr, de, it, pt, etc.
-        # Universal-3.5 Pro supports 18 languages.
-        # Whisper (V3) supports many more.
-        # We perform a basic check. If it's a known invalid length, default to auto.
         v = v.strip().lower()
         if v and (len(v) < 2 or len(v) > 3):
             logger.warning(f"Invalid AssemblyAI language code '{v}'. Defaulting to 'Auto' (empty).")
@@ -295,8 +295,6 @@ class CloudflareCoreConfig(BaseModel):
     @field_validator("model")
     @classmethod
     def validate_model(cls, value: str) -> str:
-        from .transcription.catalog import get_model
-
         get_model("cloudflare", value)
         return value
 

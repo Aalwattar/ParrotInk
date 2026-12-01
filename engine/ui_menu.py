@@ -6,8 +6,8 @@ import pystray
 from engine.app_types import AppState
 from engine.constants import URL_HOMEPAGE, URL_ISSUES
 from engine.transcription.catalog import (
+    ASSEMBLYAI_REALTIME_AGENT,
     PROVIDER_LABELS,
-    get_model,
     get_selected_model,
     models_for_provider,
 )
@@ -22,15 +22,14 @@ def get_active_model_name(app: "TrayApp") -> str:
     return get_selected_model(app.config, app.current_provider)
 
 
-def _uses_modern_assemblyai(app: "TrayApp") -> bool:
-    return (
-        app.current_provider == "assemblyai"
-        and get_model("assemblyai", get_active_model_name(app)).modern
-    )
-
-
 def _supports_mic_profile(app: "TrayApp") -> bool:
-    return app.current_provider == "openai" or _uses_modern_assemblyai(app)
+    return (
+        app.current_provider == "openai"
+        or (
+            app.current_provider == "assemblyai"
+            and get_active_model_name(app) == ASSEMBLYAI_REALTIME_AGENT
+        )
+    )
 
 
 def _provider_menu(app: "TrayApp") -> pystray.Menu:
@@ -207,20 +206,11 @@ def build_tray_menu(app: "TrayApp") -> pystray.Menu:
                     enabled=lambda i: _supports_mic_profile(app),
                 ),
                 pystray.MenuItem(
-                    lambda it: (
-                        "Punctuation (automatic)"
-                        if _uses_modern_assemblyai(app)
-                        else "Format Final Text"
-                    ),
-                    app._on_toggle_realtime_punctuation_clicked,
-                    checked=lambda i: (
-                        _uses_modern_assemblyai(app)
-                        or app.config.providers.assemblyai.advanced.format_text
-                    ),
-                    # AssemblyAI specific feature
-                    enabled=lambda i: (
-                        app.current_provider == "assemblyai" and not _uses_modern_assemblyai(app)
-                    ),
+                    "Punctuation (automatic)",
+                    no_op,
+                    checked=lambda i: True,
+                    enabled=False,
+                    visible=lambda i: app.current_provider == "assemblyai",
                 ),
             ),
         )

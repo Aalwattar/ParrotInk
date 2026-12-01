@@ -215,25 +215,25 @@
 # Example: language_codes = ["en", "fr"]
 # language_codes = []
 
-# Older single-language setting remains supported. Modern models use it only when
-# language_codes is empty. Legacy models use this singular setting.
+# Single-language setting, used when language_codes is empty.
 # language_code = ""
 
-# Recommended modern streaming model. The tray Model menu also offers
-# "universal-3-6-pro". Older models remain available through configuration.
+# Realtime Agent is the default for push-to-talk. The tray also offers
+# "assemblyai-stt-3-7-realtime" for live transcripts and speaker labels.
+# Older model IDs are mapped to their STT 3.7 replacements on load.
 # speech_model = "assemblyai-stt-3-7-realtime-agent"
 
-# Modern model latency mode, used when advanced.override=true; otherwise selected
+# Latency mode, used when advanced.override=true; otherwise selected
 # by the shared latency profile. Options: "balanced", "min_latency", "max_accuracy".
 # mode = "balanced"
 
-# Recognition instructions. Mutually exclusive with keyterms_prompt; prompt wins.
+# Recognition instructions. Can be combined with keyterms_prompt.
 # prompt = ""
 
 # Conversation context (up to 1500 characters).
 # agent_context = ""
 
-# Optional acoustic focus override. Otherwise derived from transcription.mic_profile.
+# Realtime Agent acoustic focus override. Otherwise derived from transcription.mic_profile.
 # Options: "near-field" for headsets/phones, "far-field" for rooms/kiosks.
 # Older underscore spellings are accepted and converted to the current API values.
 # Example: voice_focus = "near-field"
@@ -245,12 +245,8 @@
 # inactivity_timeout_seconds = 0
 
 [providers.assemblyai.advanced]
-# Manual latency mode and turn silence settings override the shared profile.
+# Override latency mode and turn silence settings.
 # override = false
-
-# Legacy models: punctuation/capitalization through formatted turns. Modern models
-# produce formatted text directly, so this flag does not request another turn.
-# format_text = false
 
 # Identify multiple speakers, displayed as [S1], [S2], etc.
 # enable_diarization = false
@@ -259,10 +255,7 @@
 # Example: keyterms_prompt = ["ParrotInk", "Gemini"]
 # keyterms_prompt = []
 
-# End-of-turn confidence applies to legacy models.
-# end_of_turn_confidence_threshold = 0.4
-
-# Minimum/maximum turn silence in milliseconds. For modern models these are sent
+# Minimum/maximum turn silence in milliseconds. These are sent
 # only when override=true, using the current min_turn_silence/max_turn_silence API.
 # min_end_of_turn_silence_when_confident_ms = 400
 # max_turn_silence_ms = 1000

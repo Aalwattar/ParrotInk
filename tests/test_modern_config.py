@@ -23,7 +23,7 @@ def test_assembly_default_uses_stt_37_agent():
     assert params["mode"] == ["balanced"]
 
 
-def test_assembly_36_preserves_context_and_modern_options():
+def test_assembly_36_migrates_to_37_agent_and_preserves_settings():
     config = Config()
     core = config.providers.assemblyai.core
     core.speech_model = "universal-3-6-pro"
@@ -33,7 +33,7 @@ def test_assembly_36_preserves_context_and_modern_options():
     config.transcription.mic_profile = "headset"
     resolved = resolve_effective_config(config).assemblyai
     params = query(resolved.url)
-    assert params["speech_model"] == ["universal-3-6-pro"]
+    assert params["speech_model"] == ["assemblyai-stt-3-7-realtime-agent"]
     assert params["mode"] == ["min_latency"]
     assert params["voice_focus"] == ["near-field"]
     assert json.loads(params["language_codes"][0]) == ["en", "ar"]
@@ -41,6 +41,35 @@ def test_assembly_36_preserves_context_and_modern_options():
     assert "language_code" not in params
     assert "end_of_turn_confidence_threshold" not in params
     assert "format_turns" not in params
+
+
+@pytest.mark.parametrize(
+    ("saved_model", "active_model"),
+    [
+        ("universal-3-6-pro", "assemblyai-stt-3-7-realtime-agent"),
+        ("universal-3-5-pro", "assemblyai-stt-3-7-realtime-agent"),
+        ("u3-rt-pro", "assemblyai-stt-3-7-realtime-agent"),
+        ("universal-streaming-english", "assemblyai-stt-3-7-realtime"),
+        ("universal-streaming-multilingual", "assemblyai-stt-3-7-realtime"),
+        ("whisper-rt", "assemblyai-stt-3-7-realtime"),
+    ],
+)
+def test_assembly_saved_models_migrate_on_load(tmp_path, saved_model, active_model):
+    path = tmp_path / "config.toml"
+    path.write_text(
+        f'[providers.assemblyai.core]\nspeech_model = "{saved_model}"\nlanguage_code = "ar"\n'
+        '[providers.assemblyai.advanced]\nenable_diarization = true\nformat_text = true\n',
+        encoding="utf-8",
+    )
+    config = Config.from_file(path)
+    assert config.providers.assemblyai.core.speech_model == active_model
+    resolved = resolve_effective_config(config).assemblyai
+    params = query(resolved.url)
+    assert params["speech_model"] == [active_model]
+    assert params["language_codes"] == ['["ar"]']
+    assert params["speaker_labels"] == ["true"]
+    assert "format_turns" not in params
+    assert not resolved.format_text
 
 
 def test_assembly_existing_query_uses_actual_capture_rate():

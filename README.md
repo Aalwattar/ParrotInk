@@ -103,10 +103,12 @@ ParrotInk supports direct OpenAI and AssemblyAI connections and Cloudflare AI Ga
 
 The default model is **AssemblyAI STT 3.7 Realtime Agent** (`assemblyai-stt-3-7-realtime-agent`). It supports native multilingual recognition, vocabulary and conversation context, acoustic focus, and speaker labels.
 
+- Choose **STT 3.7 Realtime** for live transcripts and speaker labels at a lower base rate.
+- Older Universal Pro selections move to Realtime Agent. Universal Streaming and Whisper Streaming selections move to Realtime.
 - Use the response speed profile for `min_latency`, `balanced`, or `max_accuracy` operation.
 - Set `language_codes` for expected languages, or leave it empty for multilingual recognition.
-- Headset and laptop microphone profiles map to `near-field` and `far-field` Voice Focus. Explicit `voice_focus` settings override the profile.
-- Advanced settings include recognition instructions, `agent_context`, and speaker labeling. Modern models return formatted turns directly.
+- On Realtime Agent, headset and laptop microphone profiles map to `near-field` and `far-field` Voice Focus. Explicit `voice_focus` settings override the profile.
+- Both models support recognition instructions, vocabulary, and speaker labels, and return formatted turns directly.
 
 The adapter waits for the server's `Begin` acknowledgement and finalizes the pending phrase when capture stops. See the [AssemblyAI streaming reference](https://www.assemblyai.com/docs/streaming/api-spec/streaming-websocket) and [release notes](https://www.assemblyai.com/changelog).
 

@@ -1,3 +1,4 @@
+import json
 from typing import Any, Literal, Optional
 
 from .app_types import (
@@ -7,9 +8,7 @@ from .app_types import (
     EffectiveOpenAIConfig,
 )
 from .config import LATENCY_PROFILES, MIC_PROFILES, Config
-from .logging import get_logger
-
-logger = get_logger("ConfigResolver")
+from .transcription.catalog import ASSEMBLYAI_REALTIME_AGENT, get_model
 
 
 def resolve_effective_config(config: Config) -> EffectiveConfig:
@@ -97,99 +96,53 @@ def resolve_effective_config(config: Config) -> EffectiveConfig:
         if aai_core.region == "eu":
             aai_url = "wss://streaming.eu.assemblyai.com/v3/ws"
 
-    # Append mandatory query parameters for V3
-    from .transcription.catalog import get_model
-
-    aai_model = get_model("assemblyai", aai_core.speech_model)
+    aai_model = get_model("assemblyai", aai_core.speech_model).id
     params: dict[str, Any] = {
         "sample_rate": config.audio.capture_sample_rate,
         "encoding": "pcm_s16le",
+        "speech_model": aai_model,
     }
 
-    params["speech_model"] = aai_core.speech_model
-
-    # Priority Logic: prompt vs keyterms_prompt (mutual exclusivity)
     if aai_core.prompt:
         params["prompt"] = aai_core.prompt
-        if aai_adv.keyterms_prompt and not aai_model.modern:
-            logger.warning(
-                "Both 'prompt' and 'keyterms_prompt' provided for AssemblyAI. "
-                "'prompt' takes precedence; 'keyterms_prompt' ignored."
-            )
-    if aai_adv.keyterms_prompt and (not aai_core.prompt or aai_model.modern):
-        import json
-
+    if aai_adv.keyterms_prompt:
         params["keyterms_prompt"] = json.dumps(aai_adv.keyterms_prompt)
 
-    # Language Handling: Auto-detection vs Manual ISO code
-    if aai_model.modern:
-        import json
-
-        codes = aai_core.language_codes or (
-            [aai_core.language_code] if aai_core.language_code else []
-        )
-        if codes:
-            params["language_codes"] = json.dumps(codes)
-    elif not aai_core.language_code:
-        # If language is empty, enable auto-detection for supported models.
-        # Universal-3 Pro and U3 Multilingual support this on V3.
-        if aai_core.speech_model in ("u3-rt-pro", "universal-streaming-multilingual", "whisper-rt"):
-            params["language_detection"] = "true"
-        elif aai_core.speech_model == "universal-3-5-pro":
-            # For Universal-3.5 Pro, leaving language_code off enables
-            # native multi-language code-switching. So we do not set
-            # language_detection or language_code.
-            pass
-        else:
-            # Fallback for English-only model (universal-streaming-english)
-            params["language_code"] = "en"
-    else:
-        params["language_code"] = aai_core.language_code
-
-    if aai_adv.format_text and not aai_model.modern:
-        params["format_turns"] = "true"
+    codes = aai_core.language_codes or ([aai_core.language_code] if aai_core.language_code else [])
+    if codes:
+        params["language_codes"] = json.dumps(codes)
 
     if aai_adv.enable_diarization:
         params["speaker_labels"] = "true"
 
-    if not aai_model.modern or aai_adv.override:
-        params["vad_threshold"] = str(aai_core.vad_threshold)
-
     if aai_core.inactivity_timeout_seconds > 0:
         params["inactivity_timeout"] = str(aai_core.inactivity_timeout_seconds)
 
-    # Turn detection overrides or profile values
-    if not aai_model.modern or aai_adv.override:
+    resolved_mode: Literal["balanced", "min_latency", "max_accuracy"] = aai_core.mode
+    if aai_adv.override:
+        params["vad_threshold"] = str(aai_core.vad_threshold)
         params["min_turn_silence"] = str(aai_min_silence)
         params["max_turn_silence"] = str(aai_max_silence)
-    if not aai_model.modern:
-        params["end_of_turn_confidence_threshold"] = str(aai_confidence)
+    else:
+        latency_map: dict[str, Literal["balanced", "min_latency", "max_accuracy"]] = {
+            "fast": "min_latency",
+            "balanced": "balanced",
+            "accurate": "max_accuracy",
+        }
+        resolved_mode = latency_map.get(trans.latency_profile, "balanced")
+    params["mode"] = resolved_mode
 
-    # Resolve voice_focus and mode (prioritize core override over shared profiles)
-    resolved_mode: Literal["balanced", "min_latency", "max_accuracy"] = aai_core.mode
+    agent_context = aai_core.agent_context[:1500]
+    if agent_context:
+        params["agent_context"] = agent_context
+
     resolved_voice_focus: Optional[str] = None
-    if aai_model.modern:
-        if aai_adv.override:
-            resolved_mode = aai_core.mode
-        else:
-            latency_map: dict[str, Literal["balanced", "min_latency", "max_accuracy"]] = {
-                "fast": "min_latency",
-                "balanced": "balanced",
-                "accurate": "max_accuracy",
-            }
-            resolved_mode = latency_map.get(trans.latency_profile, "balanced")
-
+    if aai_model == ASSEMBLYAI_REALTIME_AGENT:
         if aai_core.voice_focus:
             resolved_voice_focus = aai_core.voice_focus
         else:
             focus = MIC_PROFILES.get(trans.mic_profile)
             resolved_voice_focus = focus.replace("_", "-") if focus else None
-
-    # Append new streaming parameters if using the new model (or u3-rt-pro)
-    if aai_model.modern:
-        params["mode"] = resolved_mode
-        if aai_core.agent_context:
-            params["agent_context"] = aai_core.agent_context[:1500]
         if resolved_voice_focus:
             params["voice_focus"] = resolved_voice_focus
 
@@ -207,7 +160,7 @@ def resolve_effective_config(config: Config) -> EffectiveConfig:
         url=aai_url,
         sample_rate=config.audio.capture_sample_rate,
         encoding="pcm_s16le",
-        speech_model=aai_core.speech_model,
+        speech_model=aai_model,
         prompt=aai_core.prompt,
         language_code=aai_core.language_code,
         vad_threshold=aai_core.vad_threshold,
@@ -215,12 +168,12 @@ def resolve_effective_config(config: Config) -> EffectiveConfig:
         min_silence_ms=aai_min_silence,
         max_silence_ms=aai_max_silence,
         inactivity_timeout=resolved_timeout,
-        format_text=aai_adv.format_text,
+        format_text=False,
         enable_diarization=aai_adv.enable_diarization,
         stop_timeout=config.audio.provider_stop_timeout_seconds,
         is_test=config.test.enabled,
         mode=resolved_mode,
-        agent_context=aai_core.agent_context,
+        agent_context=agent_context,
         voice_focus=resolved_voice_focus,
     )
 

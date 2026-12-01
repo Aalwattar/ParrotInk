@@ -92,7 +92,7 @@ def test_tray_menu_structure(mocker, config):
         assert trans_items[1].text == "Model"
         assert trans_items[3].text == "Transcription Speed"
         assert trans_items[4].text == "Microphone Profile"
-        assert trans_items[5].text == "Format Final Text"
+        assert len(trans_items) == 5
 
         # Check Providers sub-menu
         providers_menu = trans_items[0].submenu
