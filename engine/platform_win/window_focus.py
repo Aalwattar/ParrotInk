@@ -15,6 +15,8 @@ user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
 user32.GetAncestor.restype = wintypes.HWND
 user32.GetParent.argtypes = [wintypes.HWND]
 user32.GetParent.restype = wintypes.HWND
+user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+user32.GetClassNameW.restype = ctypes.c_int
 
 # Constants
 GA_ROOT = 2
@@ -22,6 +24,12 @@ GA_ROOT = 2
 
 def get_foreground_window() -> int:
     return int(user32.GetForegroundWindow() or 0)
+
+
+def get_window_class(hwnd: int) -> str:
+    name = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(hwnd, name, len(name))
+    return name.value
 
 
 def get_window_thread_process_id(hwnd: int) -> tuple[int, int]:

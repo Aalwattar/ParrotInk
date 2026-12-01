@@ -82,6 +82,19 @@ async def test_queued_insertion_requires_original_editor(mocker):
 
 
 @pytest.mark.asyncio
+async def test_console_insertion_converts_line_breaks_to_spaces(mocker):
+    output = InjectionController()
+    output.loop = asyncio.get_running_loop()
+    target = mocker.Mock(spec=Anchor, is_console=True)
+    output.begin(target)
+    insert = mocker.patch("engine.injector.inject_text")
+    output.queue("first", is_final=True)
+    output.queue("\r\nsecond\rthird\nfourth", is_final=True)
+    await output.drain()
+    assert "".join(call.args[0] for call in insert.call_args_list) == "first second third fourth "
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("shutting_down", [False, True])
 async def test_insertion_failure_notifies_and_stops_unless_shutting_down(
     coordinator, mocker, shutting_down

@@ -44,6 +44,10 @@ class Anchor:
     def can_dictate(self) -> bool:
         return self.assessment.decision == "editable"
 
+    @property
+    def is_console(self) -> bool:
+        return self.focused_element is not None and self.focused_element.console_input
+
     @classmethod
     def capture_current(cls, scope: Literal["control", "window"]) -> "Anchor":
         """Captures the current foreground state as an anchor."""
@@ -114,6 +118,8 @@ class Anchor:
                 left, top, right, bottom = focused.bounds
                 if not (left <= x < right and top <= y < bottom):
                     return False
+                if self.is_console and target_hwnd == self.hwnd:
+                    return True
             # For control scope, we strictly check if it's the exact same control
             # or if the control hwnd we captured is the same.
             if target_hwnd == self.control_hwnd:

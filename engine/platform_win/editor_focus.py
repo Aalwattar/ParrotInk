@@ -4,12 +4,18 @@ import ctypes
 import time
 import uuid
 from ctypes import wintypes
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable, Literal
 
 from engine.logging import get_logger
 from engine.platform_win.dpi import physical_coordinates
-from engine.platform_win.window_focus import native_focus, owns_window, user32, window_from_point
+from engine.platform_win.window_focus import (
+    get_window_class,
+    native_focus,
+    owns_window,
+    user32,
+    window_from_point,
+)
 
 logger = get_logger("EditorFocus")
 
@@ -71,6 +77,7 @@ class FocusedElement:
     password: bool = False
     read_only: bool | None = None
     text_edit: bool = False
+    console_input: bool = False
 
     @property
     def can_dictate(self) -> bool:
@@ -96,7 +103,11 @@ def assess_target(target: FocusedElement | None) -> TargetAssessment:
     if right <= left or bottom <= top:
         return TargetAssessment("unknown", "invalid_bounds")
     # Standard text roles have documented editing contracts; custom roles need TextEdit evidence.
-    if target.control_type not in (50003, 50004, 50029, 50030) and not target.text_edit:
+    if not (
+        target.control_type in (50003, 50004, 50029, 50030)
+        or target.text_edit
+        or target.console_input
+    ):
         return TargetAssessment("unknown", "text_input_unverified")
     if target.read_only is not False:
         return TargetAssessment("unknown", "writability_unavailable")
@@ -204,6 +215,21 @@ def _bool_property(element, property_id) -> bool | None:
         return None
     finally:
         _oleaut32.VariantClear(ctypes.byref(value))
+
+
+def _element_class(element) -> str:
+    value = _Variant()
+    try:
+        _call(
+            element, 10, [ctypes.c_int, ctypes.POINTER(_Variant)], 30012, ctypes.byref(value)
+        )  # ClassName.
+        if value.vt == 8 and value.data.record[0]:  # VT_BSTR.
+            return ctypes.wstring_at(value.data.record[0])
+    except OSError:
+        pass
+    finally:
+        _oleaut32.VariantClear(ctypes.byref(value))
+    return ""
 
 
 def _search_box(automation, element, kind):
@@ -352,6 +378,7 @@ def _resolve_target(
 ) -> FocusedElement | None:
     references = []
     candidates: list[tuple[ctypes.c_void_p, FocusedElement]] = []
+    window_class = get_window_class(snapshot[0])
 
     def unresolved(reason):
         logger.debug("Editor resolution unavailable: %s", reason)
@@ -373,7 +400,9 @@ def _resolve_target(
                 references.append(output)
         return output
 
-    def inspect(scope) -> tuple[ctypes.c_void_p, FocusedElement] | None:
+    def inspect(
+        scope, *, native_scope: bool = False
+    ) -> tuple[ctypes.c_void_p, FocusedElement] | None:
         if not scope:
             return None
         elements = [scope]
@@ -405,7 +434,22 @@ def _resolve_target(
             owned = owns_window(snapshot[1], native.value)
             if not native.value or owns_window(native.value, snapshot[1]):
                 owned = owned or owns_window(snapshot[1], hit)
+            terminal_pane = (
+                window_class == "CASCADIA_HOSTING_WINDOW_CLASS"
+                and target.control_type == 50020
+                and _element_class(element) == "TermControl"
+            )
+            if terminal_pane and not native.value and hit == snapshot[0]:
+                # The pane lives under the focused input site, but hit testing can return its root.
+                owned = owned or (
+                    native_scope and handle.value == snapshot[1] and element is not scope
+                )
             if owned:
+                if target.read_only is False and (
+                    terminal_pane
+                    or (window_class == "ConsoleWindowClass" and target.control_type == 50030)
+                ):
+                    target = replace(target, console_input=True)
                 candidates.append((element, target))
         return _choose_target(candidates)
 
@@ -419,7 +463,7 @@ def _resolve_target(
         focused = result(automation, 8, [])
         inspect(focused)
         native = result(automation, 6, [wintypes.HWND], snapshot[1])
-        selected = inspect(native)
+        selected = inspect(native, native_scope=True)
         if (selected is None or selected[1].read_only is None) and native:
             walker = result(automation, 14, [])
             parent = result(walker, 3, [ctypes.c_void_p], native) if walker else None

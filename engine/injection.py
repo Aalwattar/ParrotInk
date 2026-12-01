@@ -76,6 +76,9 @@ class InjectionController:
         if self.loop is None or self.cancelled or self._session is None:
             return
         session, target = self._session, self.target
+        if target is not None and target.is_console is True:
+            # The injector sends Enter for line breaks, which submits a console command.
+            text = " ".join(text.lstrip("\r\n").splitlines())
 
         def can_insert():
             if self.cancelled or self._session is not session:

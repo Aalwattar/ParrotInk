@@ -212,6 +212,50 @@ def test_direct_input_does_not_need_parent_recovery(provider):
 
 
 @pytest.mark.parametrize(
+    "host,kind,provider_class,read_only,editable,console_input",
+    [
+        ("CASCADIA_HOSTING_WINDOW_CLASS", 50020, "TermControl", False, True, True),
+        ("CASCADIA_HOSTING_WINDOW_CLASS", 50020, "OtherText", False, False, False),
+        ("CASCADIA_HOSTING_WINDOW_CLASS", 50020, "TermControl", True, False, False),
+        ("OtherWindow", 50020, "TermControl", False, False, False),
+        ("ConsoleWindowClass", 50030, "", False, True, True),
+        ("OtherWindow", 50030, "", False, True, False),
+    ],
+)
+def test_console_input_requires_a_verified_console_target(
+    provider, mocker, host, kind, provider_class, read_only, editable, console_input
+):
+    nodes, children, _, settings = provider
+    settings["global"] = 5
+    children[5] = []
+    children[3] = [5]
+    nodes[5] = (target(5, kind, read_only), True, 0)
+    mocker.patch.object(focus, "get_window_class", return_value=host)
+    mocker.patch.object(focus, "_element_class", return_value=provider_class)
+
+    result = focus._resolve_target(ctypes.c_void_p(1), (100, 200))
+    assert result is not None
+    assert result.can_dictate is editable
+    assert result.console_input is console_input
+
+
+@pytest.mark.parametrize("hit,editable", [(100, True), (300, False)])
+def test_terminal_pane_can_hit_its_host_window(provider, mocker, hit, editable):
+    nodes, children, _, settings = provider
+    settings["global"] = 5
+    children[5] = []
+    children[3] = [5]
+    nodes[5] = (target(5, 50020), True, 0)
+    mocker.patch.object(focus, "get_window_class", return_value="CASCADIA_HOSTING_WINDOW_CLASS")
+    mocker.patch.object(focus, "_element_class", return_value="TermControl")
+    mocker.patch.object(focus, "window_from_point", return_value=hit)
+
+    result = focus._resolve_target(ctypes.c_void_p(1), (100, 200))
+    assert result is not None
+    assert result.can_dictate is editable
+
+
+@pytest.mark.parametrize(
     "snapshots,expected_calls",
     [
         ([(100, 200), (100, 300), (100, 300), (100, 300)], 2),
